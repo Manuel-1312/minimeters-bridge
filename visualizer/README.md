@@ -1,11 +1,17 @@
+```
+VISUALIZER(1)             Manuel-1312 field tools              VISUALIZER(1)
+
+visualizer - minimeters renderer for konsl's spicetify-visualizer
+```
+
 # MiniMeters renderer for spicetify-visualizer
 
 `MiniMetersVisualizer.tsx` is a renderer for **[Konsl's spicetify-visualizer](https://github.com/Konsl/spicetify-visualizer)**
 (MIT). It draws the metrics streamed by the bridge in this repo in the style of the MiniMeters
 *Analysis Master* preset: spectrogram, spectrum, waveform, oscilloscope, stereometer and loudness.
 
-Credit for the visualizer framework — the custom-app shell, the build tooling and the other
-renderers — goes to Konsl. This file only adds one renderer.
+Credit for the visualizer framework (the custom-app shell, the build tooling and the other
+renderers) goes to Konsl. This file only adds one renderer.
 
 ## Install
 
@@ -42,11 +48,14 @@ renderers — goes to Konsl. This file only adds one renderer.
 
 5. Start the bridge (`python bridge.py` from the repo root) and open the visualizer in
    Spotify, then pick **MiniMeters**. On macOS the bridge needs a virtual audio device
-   first — see *Capture setup* in the repo-root README.
+   first: see *Capture setup* in the repo-root README.
 
 The renderer connects to `ws://127.0.0.1:8985`. If the bridge is not running it shows
 *bridge sin conexión*.
 
 ## Note
+
 This renderer expects the bridge's binary frame format (see the repo-root README). It does
-**not** use Spotify's precomputed audio analysis — the numbers come from the real output signal.
+**not** use Spotify's precomputed audio analysis: the numbers come from the real output signal.
+
+<sub>Manuel Sánchez Brito · Murcia · 2026 · renderer only, framework by Konsl (MIT)</sub>

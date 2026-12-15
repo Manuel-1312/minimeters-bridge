@@ -1,13 +1,25 @@
+```
+MINIMETERS-BRIDGE(8)      Manuel-1312 field tools       MINIMETERS-BRIDGE(8)
+
+minimeters-bridge - real-time audio metering streamed over a local websocket
+```
+
 # minimeters-bridge
 
 Real-time audio metering for a Spotify ([Spicetify](https://spicetify.app)) visualizer.
-It captures the system output — the same source as MiniMeters' *Default Output Capture* —
+It captures the system output (the same source as MiniMeters' *Default Output Capture*),
 computes broadcast-grade measurements and streams them over a local WebSocket
 (`ws://127.0.0.1:8985`) so a Spicetify custom app can draw them.
 
 Windows and macOS (and Linux) are supported. On Windows it uses the WASAPI loopback of the
 default output device; on macOS/Linux it reads an input device that carries the system
 output (see [Capture setup](#capture-setup)).
+
+```
+ system output ──> capture ──> bridge.py ──> ws://127.0.0.1:8985 ──> RealMeters
+ (WASAPI loopback /           FFT, LUFS,     Float32 frames,          (Spicetify)
+  BlackHole / monitor)        peak, scope    60 fps
+```
 
 ![MiniMeters visualizer](visualizer/demo.gif)
 
@@ -20,11 +32,11 @@ real: a −20 dBFS tone reads −20.00 LUFS / −19.99 dBTP, matching MiniMeters
 2. Right-click the ZIP and choose **Extract All**.
 3. Open the extracted folder and double-click **`Install MiniMeters Bridge.bat`**.
 
-That's it. No administrator rights are needed. If Python 3.12 is missing it is installed
+No administrator rights are needed. If Python 3.12 is missing it is installed
 automatically **for your user only** (via winget; your existing Python is left untouched).
 Everything is placed under `%LOCALAPPDATA%\MiniMetersBridge`, and the bridge starts about
 30 seconds after each logon, listening **only on `127.0.0.1`** (localhost). A console window
-shows plain-English progress and stays open so you can read the result — it ends with
+shows plain-English progress and stays open so you can read the result. It ends with
 `MiniMeters bridge is running on ws://127.0.0.1:8985`.
 
 To remove everything later, double-click **`Uninstall MiniMeters Bridge.bat`**.
@@ -36,7 +48,7 @@ To remove everything later, double-click **`Uninstall MiniMeters Bridge.bat`**.
 After it's running, finish the Spotify side by following [`visualizer/README.md`](visualizer/).
 
 <details>
-<summary>Prefer the command line?</summary>
+<summary>Command line</summary>
 
 One-liner (downloads and runs the same `install.ps1` you can read in this repo):
 
@@ -65,18 +77,18 @@ numpy, scipy and websockets everywhere, plus the platform's capture backend:
 pyaudiowpatch + pycaw + comtypes on Windows, [sounddevice](https://python-sounddevice.readthedocs.io)
 (PortAudio) on macOS/Linux. `requirements.txt` picks the right ones by platform marker.
 
-**macOS, one command** — from the extracted folder:
+**macOS, one command**, from the extracted folder:
 
     bash install-macos.sh      # remove later with: bash uninstall-macos.sh
 
 It needs Python 3.10+ (`brew install python@3.12`) and the Xcode Command Line Tools
 (`xcode-select --install`). It installs the bridge under `~/Library/Application Support/MiniMetersBridge`
 as a small background app (*MiniMetersBridge*) started at login, and asks macOS for audio input
-permission once — click **Allow**. You still create the Multi-Output Device yourself (step 2 below).
+permission once: click **Allow**. You still create the Multi-Output Device yourself (step 2 below).
 
 ### Capture setup
 
-**macOS** — macOS has no native loopback, so you need a virtual audio driver and you have to
+**macOS.** macOS has no native loopback, so you need a virtual audio driver and you have to
 send the output to it:
 
 1. Install one, e.g. [BlackHole](https://existential.audio/blackhole/):
@@ -91,14 +103,14 @@ send the output to it:
 3. macOS gates every input device, virtual ones included, behind the microphone permission;
    without it the capture opens fine but reads pure silence. With the installer the permission
    belongs to *MiniMetersBridge*; running `python bridge.py` by hand, to your terminal app.
-   A plain Python started in the background (e.g. your own `launchd` agent) cannot get it —
-   that is why the installer wraps it in an app.
+   A plain Python started in the background (e.g. your own `launchd` agent) cannot get it.
+   That is why the installer wraps it in an app.
 
-With a Multi-Output Device the macOS volume slider is disabled — use the volume in Spotify,
+With a Multi-Output Device the macOS volume slider is disabled. Use the volume in Spotify,
 or set the level on the real output inside *Audio MIDI Setup*. This does not affect the
 measurements: BlackHole always receives the signal at full scale.
 
-**Linux** — capture the monitor source of your sink (PulseAudio/PipeWire). If a
+**Linux.** Capture the monitor source of your sink (PulseAudio/PipeWire). If a
 `Monitor of…` device shows up in `--list-devices` it is picked automatically; otherwise point
 the `pulse` device at the monitor:
 
@@ -123,25 +135,27 @@ device: check the setup above (`bridge.log` records which device it opened).
 On macOS, `install-macos.sh` sets up auto-start for you.
 
 ## What it computes (60 fps by default, ~9 KB/frame)
-- **Spectrum** — FFT 8192 (Hann) on the Mid channel → 512-bin Mel spectrum (20 Hz–20 kHz),
-  dominant peak with parabolic interpolation.
-- **Loudness** — EBU R128 / ITU-R BS.1770: momentary (400 ms), short-term (3 s),
-  integrated with gating (−70 abs / −10 rel), LRA.
-- **True peak** L/R (4× oversampling), sample peak, total and per-band correlation
-  (low < 250 Hz, mid 250–4000, high > 4 kHz).
-- **Oscilloscope** — pitch-triggered (autocorrelation), f0 + confidence.
-- **Vectorscope** — 192 (L, R) pairs per band.
-- On Windows, undoes the endpoint master volume (the loopback arrives post-volume). On
-  macOS/Linux there is nothing to undo: what reaches the virtual device is already
-  pre-volume, so the readings are independent of the slider either way.
+
+| Measurement | Method |
+|---|---|
+| Spectrum | FFT 8192 (Hann) on the Mid channel → 512-bin Mel spectrum (20 Hz–20 kHz), dominant peak with parabolic interpolation |
+| Loudness | EBU R128 / ITU-R BS.1770: momentary (400 ms), short-term (3 s), integrated with gating (−70 abs / −10 rel), LRA |
+| Peak and correlation | True peak L/R (4× oversampling), sample peak, total and per-band correlation (low < 250 Hz, mid 250–4000, high > 4 kHz) |
+| Oscilloscope | Pitch-triggered (autocorrelation), f0 + confidence |
+| Vectorscope | 192 (L, R) pairs per band |
+
+On Windows it undoes the endpoint master volume (the loopback arrives post-volume). On
+macOS/Linux there is nothing to undo: what reaches the virtual device is already
+pre-volume, so the readings are independent of the slider either way.
 
 The frame rate is the `FPS` constant in `bridge.py` (60 by default; 30 is plenty if you
-want less CPU) — it uses roughly 10–20 % of one core. The `reset` WebSocket message resets
+want less CPU). It uses roughly 10–20 % of one core. The `reset` WebSocket message resets
 integrated LUFS, and the bridge reopens itself automatically if the default output device
 changes (Windows) or the capture stream stops (macOS/Linux).
 
 ## Frame layout
-See the docstring at the top of `bridge.py` — Float32 little-endian: a 32-value header,
+
+See the docstring at the top of `bridge.py`. Float32 little-endian: a 32-value header,
 then 512 Mel bins, 512 oscilloscope samples and a 3×192×2 vectorscope block.
 
 ## The visualizer (frontend)
@@ -149,7 +163,7 @@ then 512 Mel bins, 512 oscilloscope samples and a 3×192×2 vectorscope block.
 This repo is just the audio **bridge** (the backend). The on-screen meters are **RealMeters**,
 a separate Spicetify frontend:
 
-- **One click:** install **RealMeters** from the Spicetify Marketplace (Extensions tab), then
+- Install **RealMeters** from the Spicetify Marketplace (Extensions tab), then
   open it from the button in the now-playing bar.
 - Source: [Manuel-1312/realmeters-spotify](https://github.com/Manuel-1312/realmeters-spotify)
   (also available there as a custom app with a dedicated sidebar page).
@@ -159,4 +173,7 @@ RealMeters needs this bridge running for data. The renderer began as one for
 copy of that renderer is kept in [`visualizer/`](visualizer/) for reference.
 
 ## License
-MIT — see [LICENSE](LICENSE).
+
+MIT. See [LICENSE](LICENSE).
+
+<sub>Manuel Sánchez Brito · Murcia · 2026 · binds to 127.0.0.1 only</sub>
