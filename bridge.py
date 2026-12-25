@@ -40,6 +40,9 @@ if WIN:
 
 HOST = "127.0.0.1"
 PORT = 8985
+# El navegador siempre manda Origin: sin esta lista, cualquier web abierta podría leer el audio.
+# None = programas locales sin Origin (test_client.py).
+ORIGINS = ["https://xpui.app.spotify.com", None]
 FPS = 60  # tasa de envío capada a 60 fps
 SCOPE_DIV = max(1, round(FPS / 24))  # osciloscopio ~24 fps (autocorrelación 8192 es cara)
 NFFT = 8192
@@ -70,36 +73,24 @@ def mel_to_hz(m):
 
 
 def k_weighting(fs):
-    """Coeficientes ITU-R BS.1770 (shelf + high-pass). A 48 kHz, los de la norma; si no, diseño equivalente."""
-    if int(fs) == 48000:
-        return np.array([
-            [1.53512485958697, -2.69169618940638, 1.19839281085285, 1.0, -1.69065929318241, 0.73248077421585],
-            [1.0, -2.0, 1.0, 1.0, -1.99004745483398, 0.99007225036621],
-        ])
+    """Filtro K de ITU-R BS.1770 (shelf + high-pass) para cualquier fs. Derivación de libebur128:
+    a 48 kHz da los coeficientes de la tabla de la norma."""
     # high shelf
     f0, G, Q = 1681.974450955533, 3.999843853973347, 0.7071752369554196
-    A = 10 ** (G / 40.0)
-    w0 = 2 * np.pi * f0 / fs
-    alpha = np.sin(w0) / (2 * Q)
-    b = np.array([
-        A * ((A + 1) + (A - 1) * np.cos(w0) + 2 * np.sqrt(A) * alpha),
-        -2 * A * ((A - 1) + (A + 1) * np.cos(w0)),
-        A * ((A + 1) + (A - 1) * np.cos(w0) - 2 * np.sqrt(A) * alpha),
-    ])
-    a = np.array([
-        (A + 1) - (A - 1) * np.cos(w0) + 2 * np.sqrt(A) * alpha,
-        2 * ((A - 1) - (A + 1) * np.cos(w0)),
-        (A + 1) - (A - 1) * np.cos(w0) - 2 * np.sqrt(A) * alpha,
-    ])
-    shelf = np.concatenate([b / a[0], a / a[0]])
+    K = np.tan(np.pi * f0 / fs)
+    Vh = 10 ** (G / 20)
+    Vb = Vh ** 0.4996667741545416
+    a0 = 1 + K / Q + K * K
+    shelf = [
+        (Vh + Vb * K / Q + K * K) / a0, 2 * (K * K - Vh) / a0, (Vh - Vb * K / Q + K * K) / a0,
+        1.0, 2 * (K * K - 1) / a0, (1 - K / Q + K * K) / a0,
+    ]
     # high pass
     f0, Q = 38.13547087602444, 0.5003270373238773
-    w0 = 2 * np.pi * f0 / fs
-    alpha = np.sin(w0) / (2 * Q)
-    b = np.array([(1 + np.cos(w0)) / 2, -(1 + np.cos(w0)), (1 + np.cos(w0)) / 2])
-    a = np.array([1 + alpha, -2 * np.cos(w0), 1 - alpha])
-    hp = np.concatenate([b / a[0], a / a[0]])
-    return np.vstack([shelf, hp])  # sos 2x6
+    K = np.tan(np.pi * f0 / fs)
+    a0 = 1 + K / Q + K * K
+    hp = [1.0, -2.0, 1.0, 1.0, 2 * (K * K - 1) / a0, (1 - K / Q + K * K) / a0]
+    return np.array([shelf, hp])  # sos 2x6
 
 
 class Dsp:
@@ -570,7 +561,9 @@ async def main(device):
             clients.discard(ws)
             log.info("cliente desconectado (%d)", len(clients))
 
-    server = await websockets.serve(handler, HOST, PORT, max_queue=4, compression=None)
+    server = await websockets.serve(
+        handler, HOST, PORT, origins=ORIGINS, max_queue=4, compression=None
+    )
     log.info("WebSocket en ws://%s:%d", HOST, PORT)
 
     period = 1.0 / FPS

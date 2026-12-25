@@ -24,7 +24,8 @@ output (see [Capture setup](#capture-setup)).
 ![MiniMeters visualizer](visualizer/demo.gif)
 
 Because it reads the **actual audio** (not Spotify's precomputed analysis), the numbers are
-real: a −20 dBFS tone reads −20.00 LUFS / −19.99 dBTP, matching MiniMeters.
+real: a −20 dBFS, 997 Hz tone reads −20.0 LUFS and −20.0 dBTP at every sample rate from
+44.1 to 192 kHz. `tests/` checks it on each push.
 
 ## Install (Windows)
 
@@ -42,7 +43,8 @@ shows plain-English progress and stays open so you can read the result. It ends 
 To remove everything later, double-click **`Uninstall MiniMeters Bridge.bat`**.
 
 > The install scripts are short, readable, and MIT-licensed; the bridge binds only to
-> localhost (nothing internet-facing). Because they are unsigned, Windows SmartScreen may
+> localhost (nothing internet-facing) and refuses web pages: the only browser origin it
+> accepts is Spotify's. Because they are unsigned, Windows SmartScreen may
 > show an "unknown publisher" note the first time.
 
 After it's running, finish the Spotify side by following [`visualizer/README.md`](visualizer/).
