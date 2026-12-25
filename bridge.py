@@ -40,6 +40,9 @@ if WIN:
 
 HOST = "127.0.0.1"
 PORT = 8985
+# El navegador siempre manda Origin: sin esta lista, cualquier web abierta podría leer el audio.
+# None = programas locales sin Origin (test_client.py).
+ORIGINS = ["https://xpui.app.spotify.com", None]
 FPS = 60  # tasa de envío capada a 60 fps
 SCOPE_DIV = max(1, round(FPS / 24))  # osciloscopio ~24 fps (autocorrelación 8192 es cara)
 NFFT = 8192
@@ -570,7 +573,9 @@ async def main(device):
             clients.discard(ws)
             log.info("cliente desconectado (%d)", len(clients))
 
-    server = await websockets.serve(handler, HOST, PORT, max_queue=4, compression=None)
+    server = await websockets.serve(
+        handler, HOST, PORT, origins=ORIGINS, max_queue=4, compression=None
+    )
     log.info("WebSocket en ws://%s:%d", HOST, PORT)
 
     period = 1.0 / FPS
