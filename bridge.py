@@ -37,8 +37,6 @@ from scipy import signal
 WIN = sys.platform == "win32"
 if WIN:
     import pyaudiowpatch as pa
-else:
-    import sounddevice as sd
 
 HOST = "127.0.0.1"
 PORT = 8985
@@ -477,6 +475,7 @@ class WasapiCapture:
 
 
 def input_devices():
+    import sounddevice as sd
     return [(i, d) for i, d in enumerate(sd.query_devices()) if d["max_input_channels"] > 0]
 
 
@@ -508,9 +507,13 @@ class SdCapture:
 
     def open(self):
         self.close()
+        # el import inicializa PortAudio y falla si aún no hay servidor de audio (Linux): va aquí
+        # para que main() lo reintente
+        import sounddevice as sd
         # PortAudio cachea la lista de dispositivos: se reinicia para ver los añadidos después
         # (p. ej. BlackHole instalado con el bridge ya corriendo)
-        sd._terminate()
+        while sd._initialized:  # 0 si un reinicio anterior falló
+            sd._terminate()
         sd._initialize()
         idx = pick_device(self.want)
         d = sd.query_devices(idx)
