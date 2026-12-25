@@ -23,25 +23,10 @@ jobs:
       - if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y libportaudio2
       - run: pip install -r requirements.txt
-      # Los runners no tienen audio: se comprueba el import del backend y la calibración del DSP
-      # (tono de 997 Hz a -20 dBFS en ambos canales -> -20 LUFS / -20 dBTP).
-      - name: DSP
-        shell: python
-        env:
-          PYTHONPATH: ${{ github.workspace }}
-        run: |
-          import time
-          import numpy as np
-          import bridge
-          d = bridge.Dsp(48000, 2)
-          t = np.arange(48000 * 4) / 48000
-          s = (0.1 * np.sin(2 * np.pi * 997 * t)).astype(np.float32)
-          d.push(np.stack([s, s], 1).tobytes())
-          d.ingest(d.pull())
-          f = np.frombuffer(d.frame(time.time()), np.float32)
-          print("LUFS M", f[2], "TP", f[6], "pico Hz", f[12])
-          assert len(f) == bridge.FRAME_FLOATS
-          assert abs(f[2] + 20) < 0.1 and abs(f[6] + 20) < 0.1 and abs(f[12] - 997) < 1
+      # Los runners no tienen audio: calibración del DSP a varias frecuencias de muestreo y
+      # comprobación de qué orígenes acepta el WebSocket.
+      - run: pip install pytest
+      - run: python -m pytest tests
       # El runner de Linux no trae servidor de audio: el bridge debe seguir vivo sin él, aguantar que
       # se caiga antes de encontrar el dispositivo y medir el tono cuando por fin aparece.
       - name: Audio server starts after the bridge
