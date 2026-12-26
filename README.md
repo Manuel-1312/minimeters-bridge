@@ -112,9 +112,9 @@ With a Multi-Output Device the macOS volume slider is disabled. Use the volume i
 or set the level on the real output inside *Audio MIDI Setup*. This does not affect the
 measurements: BlackHole always receives the signal at full scale.
 
-**Linux.** Capture the monitor source of your sink (PulseAudio/PipeWire). If a
-`Monitor of…` device shows up in `--list-devices` it is picked automatically; otherwise point
-the `pulse` device at the monitor:
+**Linux.** The monitor source of the default output (PulseAudio/PipeWire) is picked
+automatically if `--list-devices` shows it (`<output>.monitor` or `Monitor of…`); otherwise
+point the `pulse` device at the monitor:
 
     PULSE_SOURCE="$(pactl get-default-sink).monitor" python bridge.py -d pulse
 
@@ -153,7 +153,7 @@ pre-volume, so the readings are independent of the slider either way.
 The frame rate is the `FPS` constant in `bridge.py` (60 by default; 30 is plenty if you
 want less CPU). It uses roughly 10–20 % of one core. The `reset` WebSocket message resets
 integrated LUFS, and the bridge reopens itself automatically if the default output device
-changes (Windows) or the capture stream stops (macOS/Linux).
+changes (Windows) or the capture stops or delivers no data for 3 s (macOS/Linux).
 
 ## Frame layout
 

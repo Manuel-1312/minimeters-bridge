@@ -26,6 +26,7 @@ import argparse
 import asyncio
 import logging
 import os
+import subprocess
 import sys
 import threading
 import time
@@ -54,6 +55,7 @@ FRAME_FLOATS = HDR + NMEL + NSCOPE + 3 * NVEC * 2
 F_LO, F_HI = 20.0, 20000.0
 # macOS/Linux: subcadenas (minúsculas) de drivers de loopback conocidos, por prioridad
 LOOPBACK_HINTS = ("blackhole", "loopback", "soundflower", "background music", "vb-cable", "monitor of")
+STALL = 3.0  # s sin datos para dar por muerta la captura (macOS/Linux)
 
 LOG = os.path.join(os.path.dirname(os.path.abspath(__file__)), "bridge.log")
 logging.basicConfig(
@@ -470,6 +472,15 @@ def input_devices():
     return [(i, d) for i, d in enumerate(sd.query_devices()) if d["max_input_channels"] > 0]
 
 
+def pulse_monitor():
+    """PulseAudio/PipeWire: monitor de la salida por defecto; sin pactl, sirve cualquier monitor."""
+    try:
+        r = subprocess.run(["pactl", "get-default-sink"], capture_output=True, text=True, timeout=2)
+        return r.stdout.strip().lower() + ".monitor"
+    except (OSError, subprocess.SubprocessError):
+        return ".monitor"
+
+
 def pick_device(want):
     """Índice del dispositivo de entrada: el pedido (índice o subcadena) o el primer loopback conocido."""
     devs = input_devices()
@@ -478,7 +489,7 @@ def pick_device(want):
             if want == str(i) or want.lower() in d["name"].lower():
                 return i
         raise RuntimeError(f"no hay dispositivo de entrada que coincida con {want!r} (ver --list-devices)")
-    for hint in LOOPBACK_HINTS:
+    for hint in (*LOOPBACK_HINTS, pulse_monitor(), ".monitor"):
         for i, d in devs:
             if hint in d["name"].lower():
                 return i
@@ -492,6 +503,7 @@ class SdCapture:
         self.want = want
         self.stream = None
         self.dsp = None
+        self.last_data = 0.0
 
     def master_gain(self):
         return 1.0
@@ -513,6 +525,7 @@ class SdCapture:
         self.dsp = Dsp(fs, ch)
 
         def cb(data, frames, t, status):
+            self.last_data = time.monotonic()
             try:
                 self.dsp.push(data)
             except Exception:
@@ -526,6 +539,7 @@ class SdCapture:
             blocksize=int(fs * 0.01),
             callback=cb,
         )
+        self.last_data = time.monotonic()
         self.stream.start()
         log.info("captura abierta: %s @ %d Hz, %d ch", d["name"], fs, ch)
 
@@ -538,7 +552,9 @@ class SdCapture:
             self.stream = None
 
     def alive(self):
-        return self.stream is not None and self.stream.active
+        # si el servidor de audio se cae, PortAudio sigue diciendo "active" pero no llegan datos
+        return (self.stream is not None and self.stream.active
+                and time.monotonic() - self.last_data < STALL)
 
     def default_changed(self):
         return False
