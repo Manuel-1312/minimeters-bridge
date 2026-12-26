@@ -28,7 +28,8 @@ jobs:
       - run: pip install pytest
       - run: python -m pytest tests
       # El runner de Linux no trae servidor de audio: el bridge debe seguir vivo sin él, aguantar que
-      # se caiga en plena captura y, cuando vuelve, encontrar solo la salida por defecto y medir el tono.
+      # se caiga en plena captura y, cuando vuelve, encontrar solo la salida por defecto, medir el tono y
+      # seguirla si cambia.
       - name: Audio server starts after the bridge
         if: runner.os == 'Linux'
         run: |
@@ -42,9 +43,13 @@ jobs:
           printf '%s\n' "load-module module-native-protocol-unix" "load-module module-null-sink sink_name=other" \
             "load-module module-null-sink sink_name=ci" "set-default-sink ci" > ci.pa
           pulseaudio --start --exit-idle-time=-1 -n -F "$PWD/ci.pa"
-          paplay -d ci tone.wav & sleep 6
-          python test_client.py 3 | tee out.txt
-          python -c "import re,sys;m=float(re.search(r'LUFS M=(-?[\d.]+)',open('out.txt').read()).group(1));print('LUFS M',m);sys.exit(abs(m+20)>1)"
+          for sink in ci other; do
+            pactl set-default-sink $sink
+            paplay -d $sink tone.wav & TONE=$!; sleep 6
+            python test_client.py 3 | tee out.txt
+            python -c "import re,sys;m=float(re.search(r'LUFS M=(-?[\d.]+)',open('out.txt').read()).group(1));print('LUFS M',m);sys.exit(abs(m+20)>1)"
+            kill $TONE
+          done
           kill $BRIDGE
       - if: runner.os != 'Windows'
         run: python bridge.py --list-devices

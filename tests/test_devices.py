@@ -38,3 +38,16 @@ def test_a_capture_without_data_is_not_alive():
     assert cap.alive()
     cap.last_data -= bridge.STALL
     assert not cap.alive()
+
+
+@pytest.mark.parametrize("opened_with, now, changed", [
+    ("a.monitor", "a.monitor", False),
+    ("a.monitor", "b.monitor", True),
+    ("a.monitor", ".monitor", False),  # pactl failed: nothing to follow
+    (None, "b.monitor", False),  # chosen with -d, or not a monitor
+])
+def test_the_default_output_is_followed_only_if_it_was_picked(monkeypatch, opened_with, now, changed):
+    cap = bridge.SdCapture(None)
+    cap.default = opened_with
+    monkeypatch.setattr(bridge, "pulse_monitor", lambda: now)
+    assert cap.default_changed() is changed

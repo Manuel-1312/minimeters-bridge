@@ -504,6 +504,7 @@ class SdCapture:
         self.stream = None
         self.dsp = None
         self.last_data = 0.0
+        self.default = None  # monitor de la salida por defecto al abrir, si se eligió uno solo
 
     def master_gain(self):
         return 1.0
@@ -518,8 +519,10 @@ class SdCapture:
         while sd._initialized:  # 0 si un reinicio anterior falló
             sd._terminate()
         sd._initialize()
+        default = pulse_monitor()
         idx = pick_device(self.want)
         d = sd.query_devices(idx)
+        self.default = default if not self.want and d["name"].endswith(".monitor") else None
         fs = int(d["default_samplerate"])
         ch = min(2, int(d["max_input_channels"]))
         self.dsp = Dsp(fs, ch)
@@ -557,7 +560,7 @@ class SdCapture:
                 and time.monotonic() - self.last_data < STALL)
 
     def default_changed(self):
-        return False
+        return self.default is not None and pulse_monitor() not in (self.default, ".monitor")
 
 
 async def main(device):
