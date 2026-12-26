@@ -153,7 +153,7 @@ pre-volume, so the readings are independent of the slider either way.
 The frame rate is the `FPS` constant in `bridge.py` (60 by default; 30 is plenty if you
 want less CPU). It uses roughly 10–20 % of one core. The `reset` WebSocket message resets
 integrated LUFS, and the bridge reopens itself automatically if the default output device
-changes (Windows) or the capture stops or delivers no data for 3 s (macOS/Linux).
+changes (Windows and Linux, unless you chose a device) or the capture stops or delivers no data for 3 s (macOS/Linux).
 
 ## Frame layout
 
